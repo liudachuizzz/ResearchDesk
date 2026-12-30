@@ -60,6 +60,7 @@ import "./review.css";
 import { ModelSettings, ModelButton } from "./models";
 import { currentAI } from "./modelRoute";
 
+const Demo = lazy(() => import("./demo"));
 const Reader = lazy(() => import("./reader"));
 const MapView = lazy(() => import("./graph"));
 const Notebook = lazy(() => import("./notebook"));
@@ -189,6 +190,10 @@ function App() {
   }, [loaded, writes]);
   useEffect(() => {
     if (!loaded || !address) return;
+    if (address === "#demo") {
+      show("demo");
+      return;
+    }
     const match =
       /^#(timeline|graph|reader|models)(?:\/([a-z0-9_-]{1,80}))?(?:\/([1-9]\d{0,2}))?$/.exec(
         address,
@@ -348,7 +353,7 @@ function App() {
   };
   const View = views[view],
     close = () => {
-      if (window.location.hash === "#models") {
+      if (["#models", "#demo"].includes(window.location.hash)) {
         window.history.replaceState(
           null,
           "",
@@ -546,10 +551,21 @@ function App() {
             close={() => setChat(false)}
           />
         )}
+        {modal === "demo" && (
+          <Suspense
+            fallback={
+              <div className="toast">{t("正在打开示例", "Loading demo…")}</div>
+            }
+          >
+            <Demo close={close} t={t} />
+          </Suspense>
+        )}
         {(modal === "import" ||
+          modal?.pdfFiles ||
           modal === "import-search" ||
           modal?.related) && (
           <Import
+            picked={modal?.pdfFiles}
             related={modal?.related}
             discover={modal === "import-search" || !!modal?.related}
             close={close}
@@ -646,7 +662,7 @@ function Topics({ choose, close }) {
   );
 }
 function Settings({ close }) {
-  const { ui, state, save, edit, notify } = useDesk();
+  const { ui, state, save, edit, show, t } = useDesk();
   return (
     <Modal title={localize("偏好设置 · Preferences")} close={close}>
       <Field name="界面语言 / Language">
@@ -656,6 +672,9 @@ function Settings({ close }) {
           onChange={(v) => save("lang", v)}
         />
       </Field>
+      <Button icon={GitFork} className="outline" onClick={() => show("demo")}>
+        {t("体验时间线与图谱示例", "Try the timeline and graph demo")}
+      </Button>
       <b>{localize("AI 服务")}</b>
       <ModelButton />
       <label className="row option-check">
@@ -803,3 +822,4 @@ function Chat({ close, context, clear }) {
 createRoot(document.getElementById("root")).render(<App />);
 
 import "./work.css";
+import "./welcome.css";

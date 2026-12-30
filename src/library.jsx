@@ -24,6 +24,8 @@ import {
   ArrowDownToLine,
   Image,
   LibraryBig,
+  CloudUpload,
+  Play,
   Radio,
   Rss,
   ArrowRight,
@@ -61,6 +63,168 @@ export function PaperIcon({ paper: p }) {
     </span>
   );
 }
+function Welcome() {
+  const { t, show } = useDesk();
+  const picker = useRef(null);
+  const [over, hover] = useState(false);
+  const select = (files) => {
+    if (files?.length) show({ pdfFiles: Array.from(files) });
+  };
+  return (
+    <div className="column fill">
+      <div className="row sectionhead welcome-heading">
+        <div className="row">
+          <h1>{t("文献库", "Library")}</h1>
+          <span className="count">0</span>
+        </div>
+        <div className="row wrap">
+          <Button
+            icon={Search}
+            className="outline"
+            onClick={() => show("import-search")}
+          >
+            {t("发现论文", "Discover")}
+          </Button>
+          <Button
+            icon={Plus}
+            className="primary"
+            onClick={() => show("import")}
+          >
+            {t("导入文献", "Import")}
+          </Button>
+        </div>
+      </div>
+      <div className="library-start grow scroll">
+        <div className="welcome-actions">
+          <button
+            type="button"
+            className={"welcome-drop" + (over ? " over" : "")}
+            onDragOver={(e) => {
+              e.preventDefault();
+              hover(true);
+            }}
+            onDragLeave={() => hover(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              hover(false);
+              select(e.dataTransfer.files);
+            }}
+            onClick={() => picker.current.click()}
+          >
+            <span className="drop-picture" aria-hidden="true">
+              <span>
+                <CloudUpload size={32} strokeWidth={1.65} />
+              </span>
+            </span>
+            <strong>
+              {t("拖入你的第一篇论文", "Drop your first paper here")}
+            </strong>
+            <small>
+              {t(
+                "支持批量导入 PDF，每篇最多 96 MiB。文件保存在本机。",
+                "Import multiple PDFs up to 96 MiB each. Files stay on this computer.",
+              )}
+            </small>
+            <span className="btn primary">
+              <FilePlus2 size={16} />
+              {t("选择 PDF 文件", "Choose PDFs")}
+            </span>
+          </button>
+          <input
+            ref={picker}
+            hidden
+            multiple
+            type="file"
+            accept=".pdf,application/pdf"
+            onChange={(e) => {
+              select(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="demo-teaser"
+            onClick={() => show("demo")}
+          >
+            <svg
+              aria-hidden="true"
+              width="78"
+              height="56"
+              viewBox="0 0 78 56"
+              fill="none"
+            >
+              <path
+                d="M12 28C29 28 21 12 35 12H46C60 12 52 28 68 28"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+              <path
+                d="M12 28C29 28 21 44 35 44H46C60 44 52 28 68 28"
+                stroke="#6997ba"
+                strokeDasharray="3 2"
+                strokeWidth="1.6"
+              />
+              <rect
+                x="3"
+                y="21"
+                width="17"
+                height="14"
+                rx="4"
+                fill="var(--paper)"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+              <rect
+                x="29"
+                y="5"
+                width="20"
+                height="14"
+                rx="4"
+                fill="currentColor"
+              />
+              <rect
+                x="29"
+                y="37"
+                width="20"
+                height="14"
+                rx="4"
+                fill="var(--paper)"
+                stroke="#6997ba"
+                strokeWidth="1.5"
+              />
+              <rect
+                x="59"
+                y="21"
+                width="16"
+                height="14"
+                rx="4"
+                fill="var(--paper)"
+                stroke="currentColor"
+                strokeWidth="1.5"
+              />
+            </svg>
+            <span>
+              <b>
+                {t("体验时间线与关系图谱", "Explore the timeline and graph")}
+              </b>
+              <small>
+                {t(
+                  "5 篇虚构文献，退出示例后自动清空。",
+                  "Five fictional papers. Changes reset when you leave.",
+                )}
+              </small>
+            </span>
+            <span className="btn outline">
+              <Play size={14} />
+              {t("打开示例", "Try demo")}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Library() {
   const {
     papers,
@@ -95,6 +259,7 @@ export default function Library() {
       clearTimeout(timer);
     };
   }, [q]);
+  if (!papers.length && !q) return <Welcome />;
   const tabs = [
     ["all", t("全部文献", "All papers")],
     ["star", t("已收藏", "Starred")],
@@ -489,7 +654,7 @@ const canonicalDoi = (doi) =>
     .toLowerCase()
     .replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/, "")
     .replace(/\/$/, "");
-export function Import({ close, discover = false, related }) {
+export function Import({ close, discover = false, related, picked }) {
   const { addPaper, pid, notify, ui, save, t, all } = useDesk(),
     [tab, set] = useState(discover ? "search" : "local"),
     [provider, prov] = useState("Crossref"),
@@ -509,7 +674,7 @@ export function Import({ close, discover = false, related }) {
   const key = "follows_" + pid,
     following = ui[key] || [];
   const files = async (items) => {
-    if (busy) return;
+    if (busy || !items.length) return;
     loading(true);
     info("");
     let failures = [];
@@ -526,10 +691,21 @@ export function Import({ close, discover = false, related }) {
     loading(false);
     count("");
     if (!failures.length) {
-      notify("已导入 " + items.length + " 份 PDF");
+      notify(
+        t(
+          "已导入 " + items.length + " 份 PDF",
+          "Imported " + items.length + " PDFs",
+        ),
+      );
       close();
     } else info(failures.join("\n"));
   };
+  const initialFiles = useRef(picked);
+  useEffect(() => {
+    const batch = initialFiles.current;
+    initialFiles.current = null;
+    if (batch?.length) files(batch);
+  }, []);
   const find = async (term = q, service = provider) => {
     loading(true);
     query(term);
@@ -775,7 +951,7 @@ export function Import({ close, discover = false, related }) {
   );
 }
 export function EditPaper({ paper, close }) {
-  const { edit, ui, go } = useDesk(),
+  const { edit, ui, go, demo } = useDesk(),
     confirm = useConfirm(),
     [d, set] = useState({ ...paper, tags: paper.tags.join(", ") }),
     [error, report] = useState("");
@@ -871,22 +1047,24 @@ export function EditPaper({ paper, close }) {
       )}
       {error && <Note>{error}</Note>}
       <div className="row">
-        <Action
-          icon={Archive}
-          onClick={async () => {
-            if (
-              await confirm(
-                "归档文献",
-                d.title + " 将从所有课题中归档，可在偏好设置中恢复。",
-              )
-            ) {
-              await edit(paper.id, { archived: true });
-              go("library");
-            }
-          }}
-        >
-          {localize("归档")}
-        </Action>
+        {!demo && (
+          <Action
+            icon={Archive}
+            onClick={async () => {
+              if (
+                await confirm(
+                  "归档文献",
+                  d.title + " 将从所有课题中归档，可在偏好设置中恢复。",
+                )
+              ) {
+                await edit(paper.id, { archived: true });
+                go("library");
+              }
+            }}
+          >
+            {localize("归档")}
+          </Action>
+        )}
         <span className="spacer" />
         <Action
           className="primary"

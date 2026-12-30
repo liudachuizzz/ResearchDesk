@@ -1,0 +1,235 @@
+.library-start {
+  display: flex;
+  background: var(--bg);
+  padding: clamp(16px, 4vw, 58px) 24px;
+}
+
+.welcome-actions {
+  width: min(100%, 640px);
+  margin: auto;
+  display: grid;
+  gap: 18px;
+}
+
+.welcome-drop,
+.demo-teaser {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  width: 100%;
+  box-shadow: var(--shadow);
+  text-align: center;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.welcome-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(24px, 6.4vh, 68px) 20px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 48%, var(--line));
+}
+
+.welcome-drop > *,
+.demo-teaser > * {
+  pointer-events: none;
+}
+.welcome-drop:hover,
+.welcome-drop.over,
+.demo-teaser:hover {
+  background: color-mix(in srgb, var(--tint) 44%, var(--paper));
+  border-color: var(--accent);
+}
+
+.welcome-drop strong {
+  font-size: clamp(18px, 3.5cqw, 24px);
+  letter-spacing: -0.5px;
+  margin-bottom: 7px;
+}
+
+.welcome-drop small,
+.demo-teaser small {
+  font-size: 13px;
+}
+.welcome-drop .btn {
+  margin-top: 24px;
+  padding: 11px 20px;
+}
+.drop-picture {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 83px;
+  margin: 0 0 24px;
+  color: var(--accent);
+  position: relative;
+}
+.drop-picture::before,
+.drop-picture::after,
+.drop-picture span {
+  content: "";
+  grid-area: 1 / 1;
+  width: 57px;
+  height: 72px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 29%, var(--line));
+  transform: translate(-16px, 1px) rotate(-16deg);
+  background: var(--tint);
+}
+.drop-picture::after {
+  transform: translate(16px, 1px) rotate(16deg);
+}
+.drop-picture span {
+  transform: translateY(-5px);
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 12px #0e57421a;
+  z-index: 1;
+}
+.demo-teaser {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 28px;
+  text-align: left;
+}
+.demo-teaser > svg,
+.demo-teaser .btn {
+  color: var(--a2);
+}
+.demo-teaser > span:first-of-type {
+  flex: 1;
+}
+.demo-teaser b {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+@container (max-width:550px) {
+  .welcome-heading.sectionhead {
+    padding: 15px;
+    gap: 8px;
+  }
+  .welcome-heading .btn {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .welcome-heading h1 {
+    font-size: 18px;
+  }
+  .welcome-heading .count,
+  .demo-teaser > svg {
+    display: none;
+  }
+  .library-start {
+    padding: 16px;
+  }
+  .demo-teaser {
+    gap: 10px;
+    padding: 16px;
+  }
+  .demo-teaser small,
+  .welcome-drop small {
+    font-size: 12px;
+  }
+  .demo-teaser .btn {
+    padding-inline: 8px;
+  }
+}
+
+dialog.demo-window {
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.demo-window .demo-shell {
+  flex-direction: column;
+}
+.demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 26px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.demo-id small {
+  display: block;
+  padding-top: 3px;
+}
+.demo-id b {
+  font-size: 16px;
+}
+.demo-bar .view-switch {
+  margin-left: auto;
+}
+.demo-bar .search {
+  width: min(240px, 24vw);
+  margin: 0;
+}
+.demo-bar .search input:not([type]) {
+  padding: 8px 0;
+}
+.demo-bar .view-switch .btn {
+  font-size: 13px;
+}
+.demo-bar .btn {
+  min-height: 34px;
+}
+@media (max-width: 940px) {
+  .demo-bar {
+    gap: 10px;
+    padding: 10px 16px;
+  }
+  .demo-bar .search {
+    width: min(22vw, 190px);
+  }
+}
+@media (max-width: 825px) {
+  .demo-bar .search {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .demo-bar {
+    padding: 10px 14px;
+  }
+  .demo-bar > img {
+    display: none;
+  }
+  .demo-bar .view-switch {
+    order: 4;
+    margin: 0;
+    flex: 1;
+  }
+  .demo-bar > .btn {
+    margin-left: auto;
+  }
+  .demo-bar .view-switch .btn {
+    flex: 1;
+  }
+  .demo-bar .search {
+    display: flex;
+    order: 5;
+    width: 36%;
+  }
+  .demo-id b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 440px) {
+  .demo-bar .view-switch {
+    flex-basis: 100%;
+  }
+  .demo-bar .search {
+    display: none;
+  }
+}

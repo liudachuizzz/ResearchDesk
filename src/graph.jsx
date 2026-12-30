@@ -41,6 +41,7 @@ import { TrailDetails } from "./trail";
 export default function Graph() {
   const {
       pid,
+      demo,
       ui,
       save,
       papers,
@@ -489,47 +490,52 @@ export default function Graph() {
           ) : (
             <Empty title={localize("选择一个节点")} />
           )}
-          <Action
-            icon={Sparkles}
-            className="outline full"
-            disabled={nodes.length < 2}
-            onClick={async () => {
-              const context = nodes.map(({ id, name, kind, title }) => ({
-                id,
-                name,
-                kind,
-                title,
-              }));
-              if (
-                !(await confirm(
-                  "建议跨领域关系",
-                  "只向 " +
-                    provider +
-                    " 发送此课题的节点名称、类型及文献题名。候选关系需逐条确认。\n" +
-                    context.map((n) => n.name).join("、"),
-                ))
-              )
-                return;
-              const r = await api("assist", {
-                mode: "chat",
-                message:
-                  "从给定节点中提出至多三条有潜力的跨领域迁移或方法关联，标为假设。仅返回 JSON 数组，每项包含 source 和 target（已有 id），label（8字以内），text（短理由和验证方式）。",
-                context: JSON.stringify(context),
-                consent: true,
-                provider: route,
-              });
-              const rows = JSON.parse(
-                r.text.slice(r.text.indexOf("["), r.text.lastIndexOf("]") + 1),
-              ).filter(
-                (x) =>
-                  items[x.source] && items[x.target] && x.source !== x.target,
-              );
-              if (!rows.length) notify("没有找到可关联的节点");
-              propose(rows);
-            }}
-          >
-            {localize("AI 建议关系")}
-          </Action>
+          {!demo && (
+            <Action
+              icon={Sparkles}
+              className="outline full"
+              disabled={nodes.length < 2}
+              onClick={async () => {
+                const context = nodes.map(({ id, name, kind, title }) => ({
+                  id,
+                  name,
+                  kind,
+                  title,
+                }));
+                if (
+                  !(await confirm(
+                    "建议跨领域关系",
+                    "只向 " +
+                      provider +
+                      " 发送此课题的节点名称、类型及文献题名。候选关系需逐条确认。\n" +
+                      context.map((n) => n.name).join("、"),
+                  ))
+                )
+                  return;
+                const r = await api("assist", {
+                  mode: "chat",
+                  message:
+                    "从给定节点中提出至多三条有潜力的跨领域迁移或方法关联，标为假设。仅返回 JSON 数组，每项包含 source 和 target（已有 id），label（8字以内），text（短理由和验证方式）。",
+                  context: JSON.stringify(context),
+                  consent: true,
+                  provider: route,
+                });
+                const rows = JSON.parse(
+                  r.text.slice(
+                    r.text.indexOf("["),
+                    r.text.lastIndexOf("]") + 1,
+                  ),
+                ).filter(
+                  (x) =>
+                    items[x.source] && items[x.target] && x.source !== x.target,
+                );
+                if (!rows.length) notify("没有找到可关联的节点");
+                propose(rows);
+              }}
+            >
+              {localize("AI 建议关系")}
+            </Action>
+          )}
           {suggest.map((s, i) => (
             <button
               key={i}

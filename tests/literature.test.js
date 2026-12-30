@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { sampleData } from "../src/sampleData.js";
 import {
   graphSlice,
   autoPositions,
@@ -88,4 +89,45 @@ test("Markdown keeps table provenance and external references to filtered-out pa
   assert.match(md, /12\.50/);
   assert.match(md, /PDF 第 8 页/);
   assert.match(md, /example\.org/);
+});
+
+test("demo opens with fresh paper notes, links and node positions", () => {
+  const previous = sampleData();
+  const clean = sampleData();
+  previous.papers[0].milestone.change = "trial edit";
+  previous.graph.positions.timer.x = 99;
+  previous.graph.edges[0].label = "temporary";
+  previous.graph.edges.pop();
+  assert.deepEqual(sampleData(), clean);
+  assert.notDeepEqual(previous, clean);
+});
+
+test("demo has fictional, connected records and no downloads or real identifiers", () => {
+  const { papers, graph, project } = sampleData();
+  const ids = new Set(papers.map((p) => p.id));
+  assert.equal(ids.size, 5);
+  assert.equal(graph.edges.length, 5);
+  for (const p of papers) {
+    assert.equal(p.project, project.id);
+    assert.equal(p.venue, "虚构示例");
+    assert.ok(!p.source && !p.url && !p.doi && !p.repo && !p.available);
+    assert.ok(p.milestone.change && p.milestone.task && p.milestone.limits);
+    assert.ok(yearFor(p, true) <= yearFor(p, false));
+  }
+  assert.deepEqual(
+    new Set(graph.edges.flatMap((e) => [e.source, e.target])),
+    ids,
+  );
+  const midpoints = new Set();
+  for (const e of graph.edges) {
+    const a = graph.positions[e.source],
+      b = graph.positions[e.target];
+    assert.ok(e.label && e.why && a.x < b.x);
+    midpoints.add([a.x + b.x, a.y + b.y].join(","));
+  }
+  assert.equal(midpoints.size, graph.edges.length);
+  assert.match(
+    timelineText(project, papers, papers, graph.edges, false),
+    /虚构示例/,
+  );
 });

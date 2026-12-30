@@ -20,6 +20,7 @@ import { EvidenceLink, TrailDetails } from "./trail";
 export default function Timeline() {
   const {
     ui,
+    demo,
     pid,
     papers,
     project,
@@ -225,7 +226,7 @@ export default function Timeline() {
                                   : m.early + " 年首次公开"}
                               </small>
                             ) : null}
-                            {!p.available && (
+                            {!demo && !p.available && (
                               <small>
                                 {p.edition === "预印本" ? "网页稿" : "题录"} ·
                                 未关联 PDF

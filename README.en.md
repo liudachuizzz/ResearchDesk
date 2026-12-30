@@ -6,6 +6,10 @@ ResearchDesk is a personal research workspace that runs on your computer. Connec
 
 Start with an empty library. Choose **Import** to add your PDFs or **Discover** to search by DOI, title or author. The application keeps your library in a separate local data folder.
 
+**Try the interactive demo** from an empty library or from Preferences. The five fictional reading-lamp studies illustrate how a method evolves, how a dataset is reused and how a baseline differs from an extension. Edit a record, drag a node or draw a link. Changes stay in memory until you exit. The demo works without an AI account.
+
+![Fictional reading-lamp graph with extensions, shared data and baseline comparisons](docs/demo-graph.jpg)
+
 ## Install
 
 On Windows x64, run a local build of `ResearchDesk.exe` to open a dedicated window. The app includes its own Python runtime and the built UI. It requires .NET Framework 4.8 and WebView2. After installing the dependencies below, run `python scripts/build_desktop.py` and `python scripts/smoke_desktop.py` in the virtual environment. The default output is `ResearchDeskApp/ResearchDesk.exe` beside the checkout. Use `desktop/CreateShortcut.ps1` for a desktop icon. See [desktop setup](docs/desktop.md).
@@ -32,6 +36,8 @@ Open [127.0.0.1:8726](http://127.0.0.1:8726/). Press Ctrl+C in the terminal to s
 3. Choose an [account and model](http://127.0.0.1:8726/#models) in the header and set reasoning effort. The reader pairs the original PDF with a layout-preserving Chinese page, including labels inside diagrams. Approve a page or an entire paper once. The app reads text locally first and can send selected figure crops to the chosen model. Turn this off in Preferences to send text only. Leave the workbench open while switching papers or taking notes. Export paired pages, alternating pages or Chinese pages. The optional review tab supports selective retries and revision recovery.
 4. Choose **Model designer** and create a PairLab example, or select files from a trusted Python project. The importer statically inspects modules and simple forward calls. Check inferred edges before editing. Change a node, answer up to three model questions and inspect the proposed diff. Saving creates another snapshot. Execution requires a separate confirmation.
 5. Select a Python interpreter with PyTorch for PairLab. Try ReLU and GELU with the same seed and compare the recorded metrics. This is a synthetic software test. For a remote run, verify the SSH fingerprint independently, select your environment and review the transfer manifest before submission.
+
+![A timeline of fictional studies showing the selected method, changes and limitations](docs/demo-timeline.jpg)
 
 ## Configuration and limits
 

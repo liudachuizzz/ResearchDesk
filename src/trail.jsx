@@ -57,7 +57,7 @@ export function TrailDetails({
   editEdge,
   editNode,
 }) {
-  const { show, go, open, setCurr } = useDesk();
+  const { show, go, open, setCurr, demo } = useDesk();
   const paper = !!n.title;
   const m = n.milestone || {},
     connected = citations(n.id, edges);
@@ -90,21 +90,13 @@ export function TrailDetails({
             >
               {editEdge ? "时间线" : "关系图谱"}
             </Button>
-            {n.available ? (
+            {!demo && (
               <Button
                 icon={BookOpen}
                 className="outline"
                 onClick={() => open(n)}
               >
-                阅读
-              </Button>
-            ) : (
-              <Button
-                icon={BookOpen}
-                className="outline"
-                onClick={() => open(n)}
-              >
-                关联 PDF
+                {n.available ? "阅读" : "关联 PDF"}
               </Button>
             )}
             {homepage(n) && (
