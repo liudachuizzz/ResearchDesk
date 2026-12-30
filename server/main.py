@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from . import (
     accounts,
     assistant,
+    bibliography,
     extensions,
     jobs,
     library,
@@ -110,6 +111,7 @@ def update(key: str, body: dict):
 
 
 app.include_router(library.router)
+app.include_router(bibliography.router)
 app.include_router(translation.router)
 app.include_router(translated_pdf.router)
 app.include_router(assistant.router)

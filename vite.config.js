@@ -12,6 +12,7 @@ export default defineConfig({
           ["pdfjs-dist/cmaps", "cmaps"],
           ["pdfjs-dist/standard_fonts", "standard_fonts"],
           ["pdfjs-dist/wasm", "wasm"],
+          ["citeproc/citeproc_commonjs.js", "csl/citeproc-source.txt"],
         ])
           if (existsSync("node_modules/" + src))
             cpSync("node_modules/" + src, "dist/" + dst, { recursive: true });

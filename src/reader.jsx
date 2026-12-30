@@ -13,14 +13,13 @@ import {
   Maximize2,
   Minimize2,
   X,
-  MessageSquarePlus,
   Link,
   FileText,
   Download,
   MousePointer2,
-  Trash2,
-  ClipboardCheck,
-  Square,
+  NotebookPen,
+  Check,
+  BookMarked,
   Lightbulb,
   ScanText,
 } from "lucide-react";
@@ -30,7 +29,6 @@ import {
   Action,
   Button,
   Empty,
-  Note,
   Select,
   api,
   useDesk,
@@ -40,7 +38,8 @@ import {
   download,
   link,
 } from "./base";
-import { RichNote } from "./notebook";
+import { PaperNotes } from "./notebook";
+import { markPosition } from "./excerpts";
 import { Attach } from "./library";
 import { homepage } from "./literature";
 import Pdf from "./pdf";
@@ -50,6 +49,7 @@ export default function Reader() {
     show,
     focus,
     focusMode,
+    focusRecord,
     papers,
     setCurr,
     go,
@@ -78,9 +78,11 @@ export default function Reader() {
     [zoom, scale] = useState(1),
     [mode, setMode] = useState("cursor"),
     [color, ink] = useState("#e34a34"),
+    [highlighter, tint] = useState(ui.highlightColor || "#fbd454"),
     [tab, side] = useState("layout"),
     [translationTools, setTranslationTools] = useState(null),
     [sel, select] = useState(null),
+    [excerpt, sendToNote] = useState(null),
     [comment, commentOn] = useState(""),
     [width, resize] = useState(40),
     [point, setPoint] = useState(null),
@@ -103,6 +105,10 @@ export default function Reader() {
     canvas = useRef(),
     translation = useRef(),
     split = useRef();
+  const anchorMark = React.useMemo(() => {
+    if (!raster || raster.num !== num || raster.id !== p?.id) return null;
+    return markPosition(current.find((m) => m.id === focusRecord));
+  }, [num, raster, p?.id, focusRecord]);
   const move = (page) => {
     if (page > 0 && page <= doc?.pages)
       edit(p.id, { page, status: p.status === "done" ? "done" : "reading" });
@@ -182,8 +188,13 @@ export default function Reader() {
       </Empty>
     );
   if (!doc) return <Empty title={localize("正在打开原文")} />;
-  function addMark(m) {
-    save(marksKey, [...marks, { ...m, comment }]);
+  function addMark(m, excerpt = false) {
+    if (excerpt) {
+      sendToNote(m.id);
+      side("note");
+      focusMode(false);
+    }
+    save(marksKey, [...marks, { ...m, color: highlighter, comment }]);
     select(null);
     setPoint(null);
     commentOn("");
@@ -329,7 +340,7 @@ export default function Reader() {
           zoom={zoom}
           mode={mode}
           color={color}
-          highlighted={tab === "tr" ? point : null}
+          highlighted={(tab === "tr" && point) || anchorMark}
           marks={current}
           change={(ms) =>
             save(marksKey, [...marks.filter((x) => x.page !== num), ...ms])
@@ -344,6 +355,29 @@ export default function Reader() {
             <div className="row">
               <b>P.{num}</b>
               <span className="cut">{sel.text}</span>
+              <span className="spacer" />
+              <div className="mark-palette">
+                {[
+                  ["#fbd454", t("黄色", "Yellow")],
+                  ["#7fd3a4", t("绿色", "Green")],
+                  ["#86bbef", t("蓝色", "Blue")],
+                  ["#f09fbe", t("粉色", "Pink")],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    aria-pressed={highlighter === value}
+                    title={label}
+                    aria-label={label}
+                    style={{ background: value }}
+                    onClick={() => {
+                      tint(value);
+                      save("highlightColor", value);
+                    }}
+                  >
+                    {highlighter === value && <Check size={13} />}
+                  </button>
+                ))}
+              </div>
               <Button
                 icon={X}
                 title={localize("关闭")}
@@ -362,6 +396,15 @@ export default function Reader() {
                 onClick={() => addMark(sel)}
               >
                 {localize("高亮保存")}
+              </Button>
+              <Button icon={NotebookPen} onClick={() => addMark(sel, true)}>
+                {t("摘入笔记", "Save to note")}
+              </Button>
+              <Button
+                icon={BookMarked}
+                onClick={() => show({ cite: [p], page: num })}
+              >
+                {t("引用", "Cite")}
               </Button>
               <Button
                 icon={Sparkles}
@@ -447,42 +490,11 @@ export default function Reader() {
               {tab === "note" && (
                 <>
                   <h3>{p.name} · 阅读笔记</h3>
-                  <RichNote name={p.id} />
-                  <h3>全部批注 · {marks.length}</h3>
-                  {marks.map((m) => (
-                    <div key={m.id} className="citation">
-                      <div className="row">
-                        <button onClick={() => move(m.page)}>
-                          P.{m.page} ↗
-                        </button>
-                        <div className="spacer" />
-                        <Button
-                          icon={Trash2}
-                          title={localize("移除批注")}
-                          onClick={() =>
-                            save(
-                              marksKey,
-                              marks.filter((k) => k !== m),
-                            )
-                          }
-                        />
-                      </div>
-                      {m.text || "手写笔迹"}
-                      <textarea
-                        rows="2"
-                        placeholder={localize("添加批注")}
-                        defaultValue={m.comment}
-                        onBlur={(e) =>
-                          save(
-                            marksKey,
-                            marks.map((x) =>
-                              x === m ? { ...x, comment: e.target.value } : x,
-                            ),
-                          )
-                        }
-                      />
-                    </div>
-                  ))}
+                  <PaperNotes
+                    paper={p}
+                    excerpt={excerpt}
+                    consumed={() => sendToNote(null)}
+                  />
                 </>
               )}
               {tab === "text" && (

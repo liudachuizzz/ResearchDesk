@@ -1,12 +1,12 @@
 # ResearchDesk
 
-[English](README.en.md) · [桌面版](docs/desktop.md) · [使用手册](docs/guide.md) · [运行原理与数据边界](docs/architecture.md) · [测试记录](docs/verification.md) · [Apache-2.0](LICENSE)
+[English](README.en.md) · [桌面版](docs/desktop.md) · [使用手册](docs/guide.md) · [文献管理](docs/library.md) · [运行原理与数据边界](docs/architecture.md) · [测试记录](docs/verification.md) · [Apache-2.0](LICENSE)
 
 ResearchDesk 是一个在本机运行的个人科研工作台。你可以从一篇论文的某个段落出发，记下问题，在图上接入另一领域的方法，把修改保存为一份可审阅的 Python 代码差异，然后在自己的电脑或 AutoDL 上验证。
 
-新资料库从空白的「我的文献」开始。点击 **导入文献** 选择一篇或多篇 PDF，也可以点击 **发现论文** 按题名、作者或 DOI 检索。文献和笔记保存在自己的电脑上。
+新资料库从空白的「我的文献」开始。点击 **导入文献** 选择一篇或多篇 PDF，也可以点击 **发现论文** 按题名、作者或 DOI 检索。已有 Zotero 文献时，用 **导入题录** 选择 BibTeX、BibLaTeX、RIS 或 CSL JSON，预览后再导入。文献和笔记保存在自己的电脑上。
 
-**先看示例**　点击空白文献库里的「打开示例」，就能试用下面的时间线和关系图谱。「自适应阅读灯」包含 5 条虚构题录。可以改标题、拖动节点、添加关系。退出示例会丢弃临时修改，个人文献库保持原样。已有文献时也能从「偏好设置」进入。
+**先看示例**　点击空白文献库里的「打开示例」，就能试用文献库、时间线和关系图谱。「自适应阅读灯」包含 5 条虚构题录。可以建分类、写笔记、生成引用、拖动节点和添加关系。退出示例会丢弃临时修改，个人文献库保持原样。已有文献时也能从「偏好设置」进入。
 
 ![虚构的自适应阅读灯课题关系图谱，展示方法扩展、数据沿用和对比基线](docs/demo-graph.jpg)
 
@@ -31,6 +31,14 @@ npm run build
 ```
 
 macOS 和 Linux 的启动命令见 [English](README.en.md#install)。可通过 `RESEARCHDESK_HOME` 指定仓库外的数据目录，通过 `RESEARCHDESK_PORT` 更改本地端口。
+
+## 文献库
+
+左栏用分类、标签和保存的检索找论文，中间按列排序和多选，右栏可以编辑题录或直接写笔记。选中 PDF 原文，用「摘入笔记」保留带页码的出处，点击出处即可回到高亮。
+
+多选后点击「引用」生成 GB/T 7714—2015、APA 7 或 IEEE 引文，点「分享」生成可离线查看的 HTML 清单。默认仅含题录和来源链接，摘录和评论由你选择。详见[从收集论文到分享阅读清单](docs/library.md)。
+
+![虚构的文献库示例，左侧是分类和标签，中间是可排序的列表，右侧是文献信息和笔记](docs/demo-library.jpg)
 
 ## 从读论文到验证一个想法
 
@@ -74,4 +82,4 @@ macOS 和 Linux 的启动命令见 [English](README.en.md#install)。可通过 `
 
 激活虚拟环境后使用 `python -m pip install -r requirements-dev.txt` 和 `npm test`。测试使用临时数据和本机回环 SSH 服务，无需外部账号或付费 GPU。分享时只发布应用代码或从干净源码构建的程序。请用空白资料库中的虚构示例截图，将个人课题、题录、图谱、笔记、备份、PDF、密钥、数据集和权重保留在仓库外。
 
-本项目源码按 [Apache License 2.0](LICENSE) 发布。第三方库、模型、论文和数据集保留各自许可。参见[组件清单](docs/architecture.md#components)。
+本项目源码按 [Apache License 2.0](LICENSE) 发布。第三方库、模型、论文和数据集保留各自许可。参见[组件清单](docs/architecture.md#components)和[引文排版与样式许可](public/csl/NOTICE.txt)。

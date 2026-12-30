@@ -1,0 +1,26 @@
+Reference formatting and exchange
+
+ResearchDesk uses citeproc-js 2.5.0, Copyright (c) 2009-2019 Frank Bennett,
+under the Common Public Attribution License 1.0. See CPAL-1.0.txt.
+The unmodified processor source ships in the built app at /csl/citeproc-source.txt.
+Upstream source and distribution
+https://github.com/Juris-M/citeproc-js
+https://registry.npmjs.org/citeproc/-/citeproc-2.5.0.tgz
+
+The CSL style and locale files in this directory retain their original
+credits, notices and CC BY-SA 3.0 terms. See CC-BY-SA-3.0.txt.
+https://creativecommons.org/licenses/by-sa/3.0/
+
+GB/T 7714-2015 (numeric) by 牛耕田 and contributors
+https://github.com/citation-style-language/styles/blob/master/china-national-standard-gb-t-7714-2015-numeric.csl
+APA 7 by Brenton M. Wiernik, Andrew Dunning and contributors
+https://github.com/citation-style-language/styles/blob/master/apa.csl
+IEEE by Michael Berkowitz and contributors
+https://github.com/citation-style-language/styles/blob/master/ieee.csl
+English (US) and Chinese (China) locales by the CSL contributors
+https://github.com/citation-style-language/locales/blob/master/locales-en-US.xml
+https://github.com/citation-style-language/locales/blob/master/locales-zh-CN.xml
+
+BibTeX, BibLaTeX and RIS support uses Citation.js (MIT).
+https://github.com/citation-js/citation-js
+Dependency notices for the web build are included at /third-party-licenses.md.

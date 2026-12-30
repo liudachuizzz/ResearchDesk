@@ -1,60 +1,36 @@
 import { tr as localize } from "./labels";
-import { matches as matchesPaper } from "./literature";
-import React, { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { canonicalDoi, doiPattern, types } from "./references";
+import ReferenceImport, { hasReferences } from "./importReferences";
+import CollectionBrowser from "./collections";
+import { folderTree, setMembership } from "./organize";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Plus,
-  ArrowDownWideNarrow,
-  Star,
-  BookOpen,
-  ArrowUpRight,
   FilePlus2,
   Search,
   CloudDownload,
-  PenLine,
   FileText,
-  GitFork,
-  CalendarRange,
   Archive,
-  Bookmark,
-  ArrowLeft,
-  ExternalLink,
-  Tags,
   X,
-  SlidersHorizontal,
-  ArrowDownToLine,
-  Image,
   LibraryBig,
   CloudUpload,
   Play,
-  Radio,
   Rss,
-  ArrowRight,
 } from "lucide-react";
 import {
   Button,
   Action,
   Modal,
   Note,
-  Empty,
   Field,
   Select,
-  Chips,
-  Status,
   api,
   useDesk,
   useConfirm,
   inTopic,
   split,
-  statuses,
   openDoi,
-  link,
-  download,
 } from "./base";
-const Preview = lazy(() =>
-  import("./pdf").then((m) => ({ default: m.Preview })),
-);
-const byYear = (a, b) =>
-  Number(b.year || 0) - Number(a.year || 0) || b.id.localeCompare(a.id);
 export function PaperIcon({ paper: p }) {
   return (
     <span className={"fileicon " + (!p.available ? "reference" : "")}>
@@ -78,6 +54,13 @@ function Welcome() {
           <span className="count">0</span>
         </div>
         <div className="row wrap">
+          <Button
+            icon={LibraryBig}
+            className="outline"
+            onClick={() => show("references")}
+          >
+            {t("导入题录", "Import references")}
+          </Button>
           <Button
             icon={Search}
             className="outline"
@@ -121,13 +104,13 @@ function Welcome() {
             </strong>
             <small>
               {t(
-                "支持批量导入 PDF，每篇最多 96 MiB。文件保存在本机。",
-                "Import multiple PDFs up to 96 MiB each. Files stay on this computer.",
+                "支持 PDF（每篇最多 96 MiB）、BibTeX、RIS 和 CSL JSON，保存在本机。",
+                "Import local PDFs up to 96 MiB each, BibTeX, RIS or CSL JSON.",
               )}
             </small>
             <span className="btn primary">
               <FilePlus2 size={16} />
-              {t("选择 PDF 文件", "Choose PDFs")}
+              {t("选择文件", "Choose files")}
             </span>
           </button>
           <input
@@ -135,7 +118,7 @@ function Welcome() {
             hidden
             multiple
             type="file"
-            accept=".pdf,application/pdf"
+            accept=".pdf,application/pdf,.bib,.biblatex,.ris,.json"
             onChange={(e) => {
               select(e.target.files);
               e.target.value = "";
@@ -205,7 +188,10 @@ function Welcome() {
             </svg>
             <span>
               <b>
-                {t("体验时间线与关系图谱", "Explore the timeline and graph")}
+                {t(
+                  "体验文献库、时间线与图谱",
+                  "Explore the library, timeline and graph",
+                )}
               </b>
               <small>
                 {t(
@@ -226,340 +212,15 @@ function Welcome() {
 }
 
 export default function Library() {
-  const {
-    papers,
-    query,
-    selected,
-    setCurr,
-    show,
-    open,
-    edit,
-    go,
-    t,
-    en,
-    refresh,
-  } = useDesk();
-  const [mode, setMode] = useState("all"),
-    [sort, setSort] = useState("desc"),
-    [tag, filter] = useState(""),
-    [matches, setMatches] = useState([]),
-    [back, setBack] = useState(false);
-  const q = query.trim().toLowerCase();
-  useEffect(() => {
-    let ok = true;
-    setMatches([]);
-    let timer = setTimeout(() => {
-      if (q)
-        api("match?q=" + encodeURIComponent(q))
-          .then((d) => ok && setMatches(d))
-          .catch(() => {});
-    }, 300);
-    return () => {
-      ok = false;
-      clearTimeout(timer);
-    };
-  }, [q]);
-  if (!papers.length && !q) return <Welcome />;
-  const tabs = [
-    ["all", t("全部文献", "All papers")],
-    ["star", t("已收藏", "Starred")],
-    ["reading", t("在读", "Reading")],
-    ["unread", t("未读", "Unread")],
-    ["done", t("已读", "Read")],
-  ];
-  const tags = [...new Set(papers.flatMap((p) => p.tags))];
-  const shown = papers
-    .filter(
-      (p) =>
-        (mode === "all" || (mode === "star" ? p.starred : p.status === mode)) &&
-        (!tag || p.tags?.includes(tag)) &&
-        (!q || matchesPaper(p, q) || matches.some((k) => k.id === p.id)),
-    )
-    .sort((a, b) =>
-      sort === "name"
-        ? a.title.localeCompare(b.title)
-        : sort === "desc"
-          ? byYear(a, b)
-          : byYear(b, a),
-    );
-  const p = shown.find((x) => x.id === selected?.id) || shown[0];
-  return (
-    <div className={"library " + (back ? "peek" : "")}>
-      <div className="collection">
-        <div className="libhead">
-          <div className="row wrap">
-            <h1>{t("文献库", "Library")}</h1>
-            <span className="count">{papers.length}</span>
-            <div className="spacer" />
-            <Button
-              icon={Search}
-              className="outline"
-              onClick={() => show("import-search")}
-            >
-              {t("发现论文", "Discover")}
-            </Button>
-            <Button
-              icon={Plus}
-              className="primary"
-              onClick={() => show("import")}
-            >
-              {t("导入文献", "Import")}
-            </Button>
-          </div>
-          <div className="filters">
-            {tabs.map(([k, s]) => (
-              <button
-                key={k}
-                onClick={() => setMode(k)}
-                className={mode === k ? "current" : ""}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="libbar row">
-          <small>
-            {shown.length} {t("篇文献", "papers")}
-          </small>
-          <div className="spacer" />
-          <div className="picker">
-            <Tags size={14} />
-            <Select
-              aria-label={localize("标签筛选")}
-              value={tag}
-              onChange={filter}
-              items={{
-                "": t("全部标签", "All tags"),
-                ...Object.fromEntries(tags.map((t) => [t, t])),
-              }}
-            />
-          </div>
-          <div className="picker">
-            <ArrowDownWideNarrow size={15} />
-            <Select
-              aria-label={localize("排序")}
-              value={sort}
-              onChange={setSort}
-              items={{
-                desc: t("年份降序", "Newest"),
-                asc: t("年份升序", "Oldest"),
-                name: t("按标题", "By title"),
-              }}
-            />
-          </div>
-        </div>
-        <div className="list scroll">
-          {!shown.length && (
-            <Empty
-              icon={LibraryBig}
-              title={t("这里还没有匹配的文献", "No papers found")}
-            >
-              <Button className="outline" onClick={() => show("import")}>
-                {t("导入 PDF", "Import PDF")}
-              </Button>
-            </Empty>
-          )}
-          {shown.map((item) => (
-            <article
-              role="button"
-              tabIndex={0}
-              key={item.id}
-              className={"paperline " + (item === p ? "selected" : "")}
-              onClick={() => {
-                setCurr(item.id);
-                setBack(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") open(item);
-              }}
-              onDoubleClick={() => open(item)}
-            >
-              <PaperIcon paper={item} />
-              <div className="paperbody">
-                <div className="row">
-                  <span className="papername">{item.name}</span>
-                  <span className="muted sep">/</span>
-                  <span className="venue">
-                    {item.venue || "—"} {item.year}
-                  </span>
-                  <span className="spacer" />
-                  <Status value={item.status} />
-                </div>
-                <h3>{item.title}</h3>
-                <div className="row meta">
-                  <span>{item.authors || "—"}</span>
-                  <Chips tags={item.tags?.slice(0, 2)} />
-                  {matches.some((k) => k.id === item.id) && (
-                    <small>{localize("正文命中")}</small>
-                  )}
-                </div>
-              </div>
-              <Button
-                title={item.starred ? "取消收藏" : "收藏"}
-                icon={Star}
-                className={item.starred ? "favorite" : ""}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  edit(item.id, { starred: !item.starred });
-                }}
-              />
-            </article>
-          ))}
-        </div>
-      </div>
-      {p && (
-        <aside className="details scroll">
-          <div className="row detailhead">
-            <Button
-              className="back"
-              title={localize("返回列表")}
-              icon={ArrowLeft}
-              onClick={() => setBack(false)}
-            />
-            <h3>{t("文献详情", "Paper details")}</h3>
-            <span className="spacer" />
-            <Button
-              title={t("编辑文献", "Edit metadata")}
-              onClick={() => show({ paper: p })}
-              icon={PenLine}
-            />
-          </div>
-          <div
-            className="cover"
-            onClick={() => (p.available ? open(p) : show({ paper: p }))}
-          >
-            <div className="ridges" />
-            <span className="edition">{p.edition || "PDF"}</span>
-            {p.available ? (
-              <Suspense fallback={<FileText />}>
-                <Preview key={p.id} id={p.id} />
-              </Suspense>
-            ) : (
-              <PaperIcon paper={p} />
-            )}
-            {p.pages > 0 && (
-              <span className="pages">
-                {p.pages} {t("页", "pp.")}
-              </span>
-            )}
-          </div>
-          <h2>{p.name}</h2>
-          <h4>{p.zh && !en ? p.zh : p.title}</h4>
-          <p className="authors">{p.authors}</p>
-          <div className="metagrid">
-            <span>{t("发表", "Venue")}</span>
-            <b>
-              {p.venue || "—"} {p.year}
-            </b>
-            <span>{t("标签", "Tags")}</span>
-            <Chips tags={p.tags} />
-            <span>{t("状态", "Status")}</span>
-            <Select
-              value={p.status}
-              onChange={(status) => edit(p.id, { status })}
-              items={statuses}
-            />
-          </div>
-          {p.available ? (
-            <Button
-              className="primary full"
-              icon={BookOpen}
-              onClick={() => open(p, matches.find((k) => k.id === p.id)?.page)}
-            >
-              {p.status === "reading"
-                ? t("继续阅读", "Continue") + " · " + p.page
-                : t("开始阅读", "Read paper")}
-            </Button>
-          ) : (
-            <Attach p={p} />
-          )}
-          <div className="row detailactions">
-            <Button
-              icon={GitFork}
-              className="outline"
-              onClick={() => {
-                setCurr(p.id);
-                go("graph");
-              }}
-            >
-              {t("关系图谱", "Graph")}
-            </Button>
-            {openDoi(p) && (
-              <a
-                className="btn outline"
-                target="_blank"
-                rel="noreferrer"
-                href={openDoi(p)}
-              >
-                {t("原文链接", "Source")}
-                <ArrowUpRight size={15} />
-              </a>
-            )}
-          </div>
-          {p.doi && <p className="doi">DOI · {p.doi}</p>}
-          {p.repo && (
-            <a
-              className="subtlelink"
-              target="_blank"
-              rel="noreferrer"
-              href={link(p.repo)}
-            >
-              GitHub <ExternalLink size={14} /> {p.repo.split("/").pop()}
-            </a>
-          )}
-          {p.doi && (
-            <Button icon={GitFork} onClick={() => show({ related: p })}>
-              {localize("引文与相关论文")}
-            </Button>
-          )}
-          {p.milestone?.change && (
-            <div className="library-progress">
-              <b>{p.milestone.track || "研究进展"}</b>
-              <p>{p.milestone.change}</p>
-              {p.milestone.version && <small>{p.milestone.version}</small>}
-              <Button
-                icon={CalendarRange}
-                onClick={() => {
-                  setCurr(p.id);
-                  go("timeline", p.id);
-                }}
-              >
-                查看时间线
-              </Button>
-            </div>
-          )}
-          <Button
-            icon={ArrowDownToLine}
-            onClick={() =>
-              download(
-                p.id + ".bib",
-                "@misc{" +
-                  p.id +
-                  ",\n title={" +
-                  p.title +
-                  "},\n author={" +
-                  (p.authors || "").replaceAll(", ", " and ") +
-                  "},\n year={" +
-                  p.year +
-                  "},\n doi={" +
-                  p.doi +
-                  "}\n}",
-              )
-            }
-          >
-            BibTeX
-          </Button>
-        </aside>
-      )}
-    </div>
-  );
+  const { papers, pid, query } = useDesk();
+  if (!papers.length && !query.trim()) return <Welcome />;
+  return <CollectionBrowser key={pid} Attach={Attach} />;
 }
 export function Attach({ p }) {
   const { addPaper, notify } = useDesk();
   return (
     <div className="row wrap">
-      {p.url && (
+      {p.url && !p.recordOnly && (
         <Action
           className="primary"
           icon={CloudDownload}
@@ -648,21 +309,33 @@ function ExistingPapers() {
     </>
   );
 }
-const canonicalDoi = (doi) =>
-  doi
-    .trim()
-    .toLowerCase()
-    .replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/, "")
-    .replace(/\/$/, "");
-export function Import({ close, discover = false, related, picked }) {
-  const { addPaper, pid, notify, ui, save, t, all } = useDesk(),
-    [tab, set] = useState(discover ? "search" : "local"),
+export function Import({
+  close,
+  discover = false,
+  related,
+  picked,
+  references,
+  collection = "",
+}) {
+  const { addPaper, pid, notify, ui, save, t, all, go } = useDesk(),
+    [tab, set] = useState(
+      references || hasReferences(picked)
+        ? "refs"
+        : discover
+          ? "search"
+          : "local",
+    ),
+    [batchFiles, setBatch] = useState(hasReferences(picked) ? picked : null),
     [provider, prov] = useState("Crossref"),
     [q, query] = useState(""),
     [list, results] = useState(null),
     [error, info] = useState(""),
     [busy, loading] = useState(false),
-    [progress, count] = useState("");
+    [progress, count] = useState(""),
+    [locked, lock] = useState(false),
+    [folder, place] = useState(collection),
+    shelfKey = "shelves_" + pid,
+    folders = ui[shelfKey] || [];
   const existing = (p) =>
     all.find(
       (w) =>
@@ -675,32 +348,50 @@ export function Import({ close, discover = false, related, picked }) {
     following = ui[key] || [];
   const files = async (items) => {
     if (busy || !items.length) return;
+    if (hasReferences(items)) {
+      setBatch(Array.from(items));
+      set("refs");
+      return;
+    }
     loading(true);
     info("");
-    let failures = [];
-    for (const [i, file] of Array.from(items).entries()) {
-      count(i + 1 + " / " + items.length + " · " + file.name);
-      let data = new FormData();
-      data.append("file", file);
-      try {
-        addPaper(await api("upload?project=" + pid, data));
-      } catch (e) {
-        failures.push(file.name + " · " + e.message);
+    lock(true);
+    const failures = [],
+      ids = new Set();
+    try {
+      for (const [i, file] of Array.from(items).entries()) {
+        count(i + 1 + " / " + items.length + " · " + file.name);
+        let data = new FormData();
+        data.append("file", file);
+        try {
+          const paper = await api("upload?project=" + pid, data);
+          addPaper(paper);
+          ids.add(paper.id);
+        } catch (e) {
+          failures.push(file.name + " · " + e.message);
+        }
       }
+      if (
+        folder &&
+        ids.size &&
+        !(await save(shelfKey, setMembership(folders, folder, [...ids], true)))
+      )
+        failures.push(t("分类保存失败，请重试", "Retry saving the collection"));
+      if (!failures.length) {
+        notify(
+          t("已处理 " + ids.size + " 篇文献", ids.size + " papers processed"),
+        );
+        go("library", [...ids].at(-1));
+      } else info(failures.join("\n"));
+    } catch (error) {
+      info(error.message);
+    } finally {
+      loading(false);
+      lock(false);
+      count("");
     }
-    loading(false);
-    count("");
-    if (!failures.length) {
-      notify(
-        t(
-          "已导入 " + items.length + " 份 PDF",
-          "Imported " + items.length + " PDFs",
-        ),
-      );
-      close();
-    } else info(failures.join("\n"));
   };
-  const initialFiles = useRef(picked);
+  const initialFiles = useRef(hasReferences(picked) ? null : picked);
   useEffect(() => {
     const batch = initialFiles.current;
     initialFiles.current = null;
@@ -725,50 +416,94 @@ export function Import({ close, discover = false, related, picked }) {
     }
   };
   return (
-    <Modal title={t("导入文献", "Import papers")} close={close} wide>
-      <div className="segments">
+    <Modal
+      title={t("导入文献", "Import papers")}
+      close={close}
+      wide
+      locked={locked}
+    >
+      <div className="segments wrap">
         <Button
+          disabled={busy}
           className={tab === "local" ? "active" : ""}
           onClick={() => set("local")}
         >
           {localize("本地 PDF")}
         </Button>
         <Button
+          disabled={busy}
+          className={tab === "refs" ? "active" : ""}
+          onClick={() => set("refs")}
+        >
+          {t("题录 / DOI", "References / DOI")}
+        </Button>
+        <Button
+          disabled={busy}
           className={tab === "search" ? "active" : ""}
           onClick={() => set("search")}
         >
           {localize("在线检索")}
         </Button>
         <Button
+          disabled={busy}
           className={tab === "known" ? "active" : ""}
           onClick={() => set("known")}
         >
           {t("已有文献", "Existing papers")}
         </Button>
       </div>
-      {tab === "known" ? (
+      {tab === "refs" ? (
+        <ReferenceImport
+          close={close}
+          busy={busy}
+          loading={loading}
+          picked={batchFiles}
+          collection={folder}
+          lock={lock}
+        />
+      ) : tab === "known" ? (
         <ExistingPapers />
       ) : tab === "local" ? (
-        <label
-          className="drop"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            files(e.dataTransfer.files);
-          }}
-        >
-          <FilePlus2 size={36} />
-          <h3>{progress || "拖入论文，或点击选择文件"}</h3>
-          <small>支持批量导入，每篇不超过 96 MiB · 仅保存在本机</small>
-          <input
-            hidden
-            disabled={busy}
-            type="file"
-            multiple
-            accept="application/pdf"
-            onChange={(e) => files(e.target.files)}
-          />
-        </label>
+        <>
+          {folders.length > 0 && (
+            <Field name={t("导入分类", "Collection for import")}>
+              <Select
+                items={{
+                  "": t("不指定分类", "No collection"),
+                  ...Object.fromEntries(
+                    folderTree(folders).map((s) => [
+                      s.id,
+                      "— ".repeat(s.depth) + s.name,
+                    ]),
+                  ),
+                }}
+                value={folder}
+                onChange={place}
+                disabled={busy}
+              />
+            </Field>
+          )}
+          <label
+            className="drop"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              files(e.dataTransfer.files);
+            }}
+          >
+            <FilePlus2 size={36} />
+            <h3>{progress || "拖入论文，或点击选择文件"}</h3>
+            <small>支持批量导入，每篇不超过 96 MiB · 仅保存在本机</small>
+            <input
+              hidden
+              disabled={busy}
+              type="file"
+              multiple
+              accept="application/pdf"
+              onChange={(e) => files(e.target.files)}
+            />
+          </label>
+        </>
       ) : (
         <>
           {related && (
@@ -908,7 +643,7 @@ export function Import({ close, discover = false, related, picked }) {
                   </>
                 ) : (
                   <>
-                    {p.url && (
+                    {p.url && !p.recordOnly && (
                       <Action
                         icon={CloudDownload}
                         onClick={async () => {
@@ -951,31 +686,215 @@ export function Import({ close, discover = false, related, picked }) {
   );
 }
 export function EditPaper({ paper, close }) {
-  const { edit, ui, go, demo } = useDesk(),
+  const { edit, ui, go, demo, t } = useDesk(),
     confirm = useConfirm(),
     [d, set] = useState({ ...paper, tags: paper.tags.join(", ") }),
+    [hint, suggest] = useState(paper.doiHint || ""),
+    [candidate, offer] = useState(null),
     [error, report] = useState("");
+  useEffect(() => {
+    if (demo || !paper.available || paper.doi || paper.doiHint) return;
+    let live = true;
+    api("paper/" + paper.id + "/identifier")
+      .then((r) => {
+        if (live) suggest(r.doi);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [paper.id]);
+  const lookup = async () => {
+    const doi = canonicalDoi(d.doi || hint);
+    report("");
+    try {
+      if (!doiPattern.test(doi))
+        throw Error(t("请填写有效的 DOI", "Enter a valid DOI"));
+      const results = await api(
+        "discover?provider=Crossref&q=" + encodeURIComponent(doi),
+      );
+      const item = results.find((x) => canonicalDoi(x.doi) === doi);
+      if (!item) throw Error(t("未匹配到该 DOI", "No exact DOI match"));
+      offer(item);
+    } catch (e) {
+      report(e.message);
+    }
+  };
   const cap = d.pages || 600;
+  const authorText = (d.authors || "").trim();
+  const authorsChanged = d.authors !== paper.authors || d.byline !== undefined;
+  const people =
+    d.byline === d.authors ? d.creators : authorsChanged ? [] : paper.creators;
+  const singleName =
+    authorText && authorText.length <= 240 && !/[;；\n]/.test(authorText);
+  const preserveName = Boolean(
+    singleName && (d.fullName ?? (people?.length === 1 && people[0].literal)),
+  );
+
   return (
     <Modal title={localize("编辑文献")} close={close}>
+      {!demo && (
+        <section className="metadata-lookup">
+          <Field name={t("DOI", "DOI")}>
+            <input
+              placeholder={hint || "10.…"}
+              value={d.doi || ""}
+              onChange={(e) => {
+                set({ ...d, doi: e.target.value });
+                offer(null);
+              }}
+            />
+          </Field>
+          <div className="row wrap">
+            <small>
+              {!d.doi && hint
+                ? t("首页识别到 ", "Detected on first page ") + hint + " · "
+                : ""}
+              {t("查询时仅发送 DOI", "Lookup sends only the DOI")}
+            </small>
+            <span className="spacer" />
+            <Action
+              icon={Search}
+              className="outline"
+              disabled={!d.doi && !hint}
+              onClick={lookup}
+            >
+              {t("查询 Crossref", "Look up on Crossref")}
+            </Action>
+          </div>
+          {error && <small role="alert">{error}</small>}
+          {candidate && (
+            <div className="meta-suggestion">
+              <strong>{candidate.title}</strong>
+              <small>
+                {[
+                  candidate.authors,
+                  candidate.venue,
+                  candidate.year,
+                  candidate.doi,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </small>
+              <Action
+                className="outline"
+                onClick={() => {
+                  const fields = [
+                    "authors",
+                    "title",
+                    "venue",
+                    "year",
+                    "issue",
+                    "volume",
+                    "citationPages",
+                    "publisher",
+                    "entryType",
+                  ];
+                  const fill = Object.fromEntries(
+                    fields
+                      .filter((k) => !d[k] && candidate[k])
+                      .map((k) => [k, candidate[k]]),
+                  );
+                  set({
+                    ...d,
+                    ...fill,
+                    doi: candidate.doi,
+                    ...(fill.authors
+                      ? {
+                          creators: candidate.creators,
+                          byline: fill.authors,
+                          fullName: undefined,
+                        }
+                      : {}),
+                  });
+                  offer(null);
+                }}
+              >
+                {t("只填空项", "Fill missing fields")}
+              </Action>
+              <Button
+                icon={Plus}
+                onClick={() => {
+                  const { url, ...metadata } = candidate;
+                  set({
+                    ...d,
+                    ...metadata,
+                    fullName: undefined,
+                    byline: metadata.authors,
+                  });
+                  offer(null);
+                }}
+              >
+                {t("使用这份题录", "Use these details")}
+              </Button>
+              <small>
+                {t(
+                  "点击下方保存后才会更新文献。",
+                  "Changes take effect after saving.",
+                )}
+              </small>
+            </div>
+          )}
+        </section>
+      )}
       {Object.entries({
         name: "简称",
         title: "原文标题",
         zh: "中文标题",
-        authors: "作者",
+        authors: "作者（多位作者请用分号分隔）",
         venue: "会议或期刊",
         year: "年份",
         tags: "标签（逗号分隔）",
-        doi: "DOI",
+        ...(demo ? { doi: "DOI" } : {}),
         repo: "代码地址",
       }).map(([k, l]) => (
         <Field key={k} name={l}>
           <input
             value={d[k] || ""}
+            aria-label={l}
             onChange={(e) => set({ ...d, [k]: e.target.value })}
           />
         </Field>
       ))}
+      {singleName && (
+        <label className="row fill-check">
+          <input
+            type="checkbox"
+            checked={preserveName}
+            onChange={(e) => set({ ...d, fullName: e.target.checked })}
+          />
+          {t(
+            "引用时保留完整署名（适用于一个机构或团队）",
+            "Keep this byline intact for a single group or institution",
+          )}
+        </label>
+      )}
+      <details className="milestone-editor">
+        <summary>引用信息 · 文献类型、卷期与页码</summary>
+        <Field name="文献类型">
+          <Select
+            value={d.entryType || ""}
+            items={{ "": "自动", ...types }}
+            onChange={(entryType) => set({ ...d, entryType })}
+          />
+        </Field>
+        {Object.entries({
+          volume: "卷",
+          issue: "期",
+          citationPages: "出版页码或文章编号",
+          publisher: "出版社",
+          place: "出版地",
+          isbn: "ISBN",
+        }).map(([k, label]) => (
+          <Field key={k} name={label}>
+            <input
+              maxLength={500}
+              value={d[k] || ""}
+              onChange={(e) => set({ ...d, [k]: e.target.value })}
+            />
+          </Field>
+        ))}
+      </details>
       <details className="milestone-editor">
         <summary>研究时间线 · 方向、改进与依据</summary>
         {Object.entries({
@@ -1089,10 +1008,26 @@ export function EditPaper({ paper, close }) {
                   "repo",
                   "project",
                   "milestone",
+                  "entryType",
+                  "volume",
+                  "issue",
+                  "citationPages",
+                  "publisher",
+                  "place",
+                  "isbn",
                 ]
                   .filter((k) => k in d)
                   .map((k) => [k, d[k]]),
               ),
+              ...(authorsChanged || d.fullName !== undefined
+                ? {
+                    creators: preserveName
+                      ? [{ literal: authorText }]
+                      : d.fullName === false
+                        ? []
+                        : people || [],
+                  }
+                : {}),
               tags: split(d.tags),
               alsoIn: (d.alsoIn || []).filter((id) => id !== d.project),
             });

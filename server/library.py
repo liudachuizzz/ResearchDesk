@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import os
 import re
 import threading
@@ -12,6 +13,7 @@ from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import FileResponse, Response
 from pypdf import PdfReader, PdfWriter
 
+from .bibliography import doi_key, extras, title_key
 from .mathpdf import draw_paragraph
 from .reading import clean_text
 from .store import (
@@ -56,19 +58,6 @@ HOSTS = {
 }
 
 
-def doi_key(value):
-    return (
-        re.sub(
-            r"^(https?://(dx\.)?doi.org/|doi:\s*)",
-            "",
-            (value or "").strip(),
-            flags=re.I,
-        )
-        .rstrip("/")
-        .lower()
-    )
-
-
 def identity(p):
     return doi_key(p.get("doi")) or (p.get("url") or "").rstrip("/")
 
@@ -85,6 +74,62 @@ def acl_pdf(value):
     if re.fullmatch(r"[a-z][0-9]{2}-[0-9]+", item, re.I):
         item = item.upper()
     return f"https://aclanthology.org/{item}.pdf"
+
+
+def doi_hint(text):
+    """Only suggest an explicitly labelled DOI from the front of a document."""
+    header = re.split(
+        r"(?im)^\s*(?:references|bibliography|参考文献)\s*$", text[:5000]
+    )[0]
+    # PDF text layers often join "UniversityDOI:" and wrap a DOI after a dot.
+    header = re.sub(r"(?<=[./])\s*\n\s*(?=[0-9][\w.-]{2,})", "", header)
+    candidates = {
+        doi_key(value.rstrip(".,;:，。；"))
+        for value in re.findall(
+            r"(?:doi\s*[:：]\s*|https?://(?:dx\.)?doi\.org/)(10\.\d{4,9}/[^\s<>\"?#]+)",
+            header,
+            flags=re.I,
+        )
+    }
+    return candidates.pop() if len(candidates) == 1 else ""
+
+
+def unattached_reference(data, entries, project):
+    """Reuse a local reference only if DOI, title and topic all agree."""
+    possible = [
+        e
+        for e in entries
+        if e.get("doi")
+        and not e.get("archived")
+        and (project == e["project"] or project in e.get("alsoIn", []))
+        and not (PDF / (e["id"] + ".pdf")).exists()
+    ]
+    if not possible:
+        return None
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted or not 0 < len(reader.pages) <= 600:
+            return None
+        front = reader.pages[0].extract_text() or ""
+        hint = doi_hint(front)
+        text = title_key({"title": front[:5000]})
+    except Exception:
+        return None  # The full import handles PDF validation and OCR.
+    matches = [
+        e
+        for e in possible
+        if hint == doi_key(e["doi"])
+        and len(title_key(e)) >= 10
+        and title_key(e) in text
+    ]
+    return matches[0]["id"] if len(matches) == 1 else None
+
+
+@router.get("/paper/{key}/identifier")
+def identifier(key: str):
+    paper(key)
+    pages = page_text(key, 1)
+    return {"doi": doi_hint(pages[0]["text"]) if pages else ""}
 
 
 def index_pdf(key, path):
@@ -127,7 +172,12 @@ def index_pdf(key, path):
         with db() as c:
             c.execute("DELETE FROM pages WHERE paper=?", (key,))
             c.executemany("INSERT INTO pages VALUES (?,?,?)", pages)
-        return {"pages": len(pages), "title": title, "authors": authors}
+        return {
+            "pages": len(pages),
+            "title": title,
+            "authors": authors,
+            "doiHint": doi_hint(pages[0][2]),
+        }
     finally:
         with locks:
             pending.discard(key)
@@ -187,12 +237,14 @@ def download(url):
 
 def save_pdf(data, fields, name, existing=None):
     require(data[:5] == b"%PDF-" and len(data) <= MAX, "无效 PDF 或超过 96 MiB")
+    details = extras(fields) if not existing else {}
     digest = hashlib.sha256(data).hexdigest()
     key = existing or digest[:18]
     path = PDF / f"{key}.pdf"
     # A PDF attached to an existing reference can have a non-hash ID.
     if not existing and not path.exists():
-        for entry in records("paper:").values():
+        entries = records("paper:").values()
+        for entry in entries:
             other = PDF / (entry["id"] + ".pdf")
             if (
                 other.is_file()
@@ -200,6 +252,13 @@ def save_pdf(data, fields, name, existing=None):
                 and hashlib.sha256(other.read_bytes()).hexdigest() == digest
             ):
                 return info(entry)
+        if not fields.get("title"):
+            found = unattached_reference(
+                data, entries, import_topic(fields.get("project"))
+            )
+            if found:
+                existing = key = found
+                path = PDF / (key + ".pdf")
     if path.exists() and get("paper:" + key):
         if existing:
             require(
@@ -224,9 +283,11 @@ def save_pdf(data, fields, name, existing=None):
                     "name": fields.get("name") or name[:26],
                     "title": fields.get("title") or meta["title"] or name,
                     "authors": fields.get("authors") or meta["authors"],
+                    **details,
                     "year": fields.get("year", ""),
                     "venue": fields.get("venue", ""),
                     "doi": fields.get("doi", ""),
+                    "doiHint": meta["doiHint"] if not fields.get("doi") else "",
                     "url": fields.get("url", ""),
                     "tags": [],
                     "project": project,
@@ -288,6 +349,7 @@ def fetch(body: dict):
         "paper:" + k,
         {
             **safe_fields,
+            **extras(body),
             "project": import_topic(body.get("project")),
             "id": k,
             "name": body.get("name") or body["title"][:22],
@@ -352,7 +414,18 @@ def edit(key: str, body: dict):
             parsed[col] = int(value) if value else None
         body["milestone"] = parsed
         allowed.append("milestone")
-    value = {**paper(key), **{k: v for k, v in body.items() if k in allowed}}
+    original = paper(key)
+    value = {
+        **original,
+        **{k: v for k, v in body.items() if k in allowed},
+        **extras(body),
+    }
+    if (
+        "authors" in body
+        and original.get("authors") != body["authors"]
+        and "creators" not in body
+    ):
+        value.pop("creators", None)
     if "alsoIn" in body or "project" in body:
         targets = body.get("alsoIn", value.get("alsoIn", []))
         known = {t["id"] for t in get("ui:topics", [])}
@@ -378,6 +451,45 @@ def match(q: str):
                 (q,),
             )
         ]
+
+
+def note_text(node):
+    """Match visible TipTap content, even if inline formatting splits a phrase."""
+    if not isinstance(node, dict):
+        return ""
+    if node.get("type") == "text":
+        value = node.get("text")
+        return value if isinstance(value, str) else ""
+    children = node.get("content")
+    if not isinstance(children, list):
+        return ""
+    sep = "" if node.get("type") in ("paragraph", "heading") else "\n"
+    return sep.join(map(note_text, children))
+
+
+@router.post("/match")
+def search_library(body: dict):
+    q = body.get("q")
+    require(isinstance(q, str) and 1 <= len(q) <= 200, "请输入关键词")
+    project = import_topic(body.get("project"))
+    allowed = {
+        p["id"]
+        for p in records("paper:").values()
+        if not p.get("archived")
+        and (p["project"] == project or project in p.get("alsoIn", []))
+    }
+    hits = {item["id"]: item for item in match(q) if item["id"] in allowed}
+    needle = q.casefold()
+    with db() as c:
+        for key, raw in c.execute(
+            "SELECT key,value FROM records WHERE key GLOB 'ui:note_*'"
+        ):
+            ident = key.removeprefix("ui:note_")
+            if ident not in allowed:
+                continue
+            if needle in note_text(json.loads(raw)).casefold():
+                hits.setdefault(ident, {"id": ident})["note"] = True
+    return list(hits.values())
 
 
 @router.get("/discover")
@@ -463,7 +575,7 @@ def discover(q: str, provider: str = "Crossref"):
                     or "",
                     "doi": (i.get("doi") or "").removeprefix("https://doi.org/"),
                     "authors": ", ".join(
-                        a["author"]["display_name"] for a in i["authorships"][:8]
+                        a["author"]["display_name"] for a in i["authorships"]
                     ),
                     "venue": (
                         (i.get("primary_location") or {}).get("source") or {}
@@ -491,10 +603,30 @@ def discover(q: str, provider: str = "Crossref"):
                 "title": i["title"][0],
                 "year": i.get("published", {}).get("date-parts", [[""]])[0][0],
                 "authors": ", ".join(
-                    (a.get("given", "") + " " + a.get("family", "")).strip()
-                    for a in i.get("author", [])[:9]
+                    a.get("name")
+                    or (a.get("given", "") + " " + a.get("family", "")).strip()
+                    for a in i.get("author", [])
                 ),
                 "venue": (i.get("container-title") or [""])[0],
+                "creators": [
+                    {"literal": a["name"]}
+                    if a.get("name")
+                    else {k: a[k] for k in ("family", "given", "suffix") if a.get(k)}
+                    for a in i.get("author", [])
+                ],
+                "volume": i.get("volume") or "",
+                "issue": i.get("issue") or "",
+                "citationPages": i.get("page") or i.get("article-number") or "",
+                "publisher": i.get("publisher") or "",
+                "entryType": {
+                    "journal-article": "article-journal",
+                    "proceedings-article": "paper-conference",
+                    "book": "book",
+                    "book-chapter": "chapter",
+                    "posted-content": "article",
+                    "dissertation": "thesis",
+                    "report": "report",
+                }.get(i.get("type"), "article"),
                 "doi": i["DOI"],
                 "url": acl_pdf(i["DOI"]),
             }

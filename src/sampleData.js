@@ -75,6 +75,15 @@ export function sampleData() {
     ...item,
     project: project.id,
     venue: "虚构示例",
+    authors: "示例研究组",
+    entryType: "report",
+    status:
+      item.id === "daylight"
+        ? "reading"
+        : item.id === "timer"
+          ? "done"
+          : "unread",
+    starred: item.id === "daylight",
     tags: [item.milestone.track],
   }));
   const edges = [

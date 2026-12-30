@@ -341,26 +341,10 @@
 @media (max-width: 1150px) {
   .shell {
     --side: 180px;
-    --detail: 304px;
   }
   .brand {
     font-size: 16px;
     padding: 17px 12px;
-  }
-  .libhead {
-    padding: 22px 22px 0;
-  }
-  .list {
-    padding-inline: 11px;
-  }
-  .libbar {
-    padding: 0 22px;
-  }
-  .paperline {
-    gap: 10px;
-  }
-  .meta {
-    gap: 6px;
   }
   .withchat .chat {
     position: absolute;
@@ -429,22 +413,6 @@
   }
 }
 @container (max-width:770px) {
-  .library .details {
-    display: none;
-  }
-  .library.peek .details {
-    display: block;
-    width: 100%;
-    max-width: 600px;
-    margin: auto;
-    height: 100%;
-  }
-  .library.peek .collection {
-    display: none;
-  }
-  .details .back {
-    display: flex;
-  }
   .splitnotes aside {
     width: 165px;
     padding: 12px;
@@ -479,9 +447,6 @@
   }
   .grip {
     display: none;
-  }
-  .libhead {
-    padding-inline: 16px;
   }
   .year {
     gap: 5px;
@@ -520,42 +485,6 @@
   }
   .search {
     flex: 1;
-  }
-  .libhead .row {
-    gap: 5px;
-  }
-  .libhead h1 {
-    font-size: 21px;
-  }
-  .filters {
-    gap: 20px;
-  }
-  .libhead .btn {
-    font-size: 12px;
-    padding-inline: 8px;
-  }
-  .list {
-    padding: 0 6px;
-  }
-  .paperline {
-    padding: 13px 9px;
-    gap: 6px;
-  }
-  .paperline .fileicon {
-    display: none;
-  }
-  .paperbody h3 {
-    font-size: 14px;
-  }
-  .meta > span {
-    font-size: 11px;
-  }
-  .libbar {
-    padding: 0 12px;
-    gap: 6px;
-  }
-  .details {
-    padding: 16px;
   }
   .splitnotes {
     flex-direction: column;
@@ -819,37 +748,5 @@ summary {
   .sidefoot button,
   .local {
     padding-block: 8px;
-  }
-  .libhead {
-    padding-top: 19px;
-  }
-  .filters {
-    margin-top: 10px;
-  }
-  .libbar {
-    height: 42px;
-  }
-  .paperline {
-    padding-block: 13px;
-  }
-  .paperbody h3 {
-    margin: 5px 0 6px;
-  }
-  .details {
-    padding-top: 17px;
-  }
-  .details h2 {
-    margin-top: 14px;
-  }
-  .cover {
-    height: clamp(165px, 26vh, 207px);
-  }
-  .detailhead {
-    margin-bottom: 10px;
-  }
-  .metagrid {
-    gap: 11px 5px;
-    margin: 12px 0;
-    padding-top: 12px;
   }
 }

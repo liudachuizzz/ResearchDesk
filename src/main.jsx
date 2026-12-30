@@ -20,18 +20,15 @@ import {
   Network,
   Check,
   PanelLeft,
-  PanelRight,
   X,
   Sparkles,
   FolderOpen,
   Loader2,
   NotebookText,
   CloudCheck,
-  Globe,
   Sun,
   Moon,
   ArrowUp,
-  BookMarked,
   FileText,
   CircleAlert,
   History,
@@ -51,12 +48,13 @@ import {
   useDesk,
   uid,
   useConfirm,
-  link,
 } from "./base";
 import Library, { Import, EditPaper } from "./library";
+import Citations from "./citations";
 import Timeline from "./timeline";
 import "./style.css";
 import "./review.css";
+import "./collections.css";
 import { ModelSettings, ModelButton } from "./models";
 import { currentAI } from "./modelRoute";
 
@@ -113,6 +111,7 @@ function App() {
       failed: 0,
     });
   const timer = useRef(),
+    librarySession = useRef({}),
     search = useRef();
   const notify = (m) => {
     setMsg(String(m));
@@ -195,11 +194,11 @@ function App() {
       return;
     }
     const match =
-      /^#(timeline|graph|reader|models)(?:\/([a-z0-9_-]{1,80}))?(?:\/([1-9]\d{0,2}))?$/.exec(
+      /^#(timeline|graph|reader|models)(?:\/([a-z0-9_-]{1,80}))?(?:\/([1-9]\d{0,2})(?:\/([a-z0-9_-]{1,80}))?)?$/.exec(
         address,
       );
     if (!match) return;
-    const [, target, slug, num] = match;
+    const [, target, slug, num, mark] = match;
     if (target === "models") {
       show("models");
       return;
@@ -223,7 +222,7 @@ function App() {
           }));
       }
     }
-    setFocusRecord(p?.id || "");
+    setFocusRecord(target === "reader" ? mark || "" : p?.id || "");
     setView(target);
     setQ("");
     show(null);
@@ -298,7 +297,7 @@ function App() {
     show(null);
     if (window.innerWidth <= 920) toggle(false);
   };
-  const open = (p, page) => {
+  const open = (p, page, mark = "") => {
     if (!p) return;
     setCurr(p.id);
     if (!inTopic(p, pid)) setTopic(p.project);
@@ -308,7 +307,7 @@ function App() {
         ...(page && page <= p.pages ? { page } : {}),
         ...(p.status === "unread" ? { status: "reading" } : {}),
       });
-    go("reader");
+    go("reader", mark);
   };
   const choose = (id) => {
     setTabs([]);
@@ -336,6 +335,8 @@ function App() {
     save,
     addPaper,
     loadDocument,
+    drain: writes.drain,
+    librarySession,
     setCurr,
     show,
     refresh,
@@ -440,12 +441,13 @@ function App() {
               <Search size={16} />
               <input
                 ref={search}
+                maxLength={200}
                 placeholder={
                   ["timeline", "graph"].includes(view)
                     ? t("查模型、任务、研究改进", "Find models, tasks, changes")
                     : t(
-                        "搜索标题、作者、标签或全文",
-                        "Search papers, tags or text",
+                        "搜论文、标签、批注、笔记或全文",
+                        "Papers, tags, notes or text",
                       )
                 }
                 value={query}
@@ -561,13 +563,25 @@ function App() {
           </Suspense>
         )}
         {(modal === "import" ||
+          modal === "references" ||
           modal?.pdfFiles ||
+          modal?.importTab ||
           modal === "import-search" ||
           modal?.related) && (
           <Import
+            references={modal === "references" || modal?.importTab === "refs"}
+            collection={modal?.collection}
             picked={modal?.pdfFiles}
             related={modal?.related}
             discover={modal === "import-search" || !!modal?.related}
+            close={close}
+          />
+        )}
+        {modal?.cite && (
+          <Citations
+            papers={modal.cite}
+            initial={modal.tab}
+            page={modal.page}
             close={close}
           />
         )}
@@ -673,7 +687,10 @@ function Settings({ close }) {
         />
       </Field>
       <Button icon={GitFork} className="outline" onClick={() => show("demo")}>
-        {t("体验时间线与图谱示例", "Try the timeline and graph demo")}
+        {t(
+          "体验文献库、时间线与图谱示例",
+          "Try the library, timeline and graph demo",
+        )}
       </Button>
       <b>{localize("AI 服务")}</b>
       <ModelButton />

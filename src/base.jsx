@@ -150,7 +150,13 @@ export function Action({ onClick, ...props }) {
     />
   );
 }
-export function Modal({ title, close, children, wide = false }) {
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+  locked = false,
+}) {
   const ref = useRef();
   useEffect(() => {
     const d = ref.current;
@@ -160,16 +166,21 @@ export function Modal({ title, close, children, wide = false }) {
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(e) => (locked ? e.preventDefault() : close())}
       onClick={(e) => {
-        if (e.target === ref.current) close();
+        if (!locked && e.target === ref.current) close();
       }}
       className={wide ? "wide" : ""}
     >
       <section>
         <div className="row modalhead">
           <h2>{title}</h2>
-          <Button icon={X} title={localize("关闭")} onClick={close} />
+          <Button
+            icon={X}
+            title={localize("关闭")}
+            onClick={close}
+            disabled={locked}
+          />
         </div>
         <div className="form">{children}</div>
       </section>

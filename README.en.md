@@ -4,7 +4,7 @@
 
 ResearchDesk is a personal research workspace that runs on your computer. Connect papers across fields, annotate a passage, sketch a model change, inspect the Python diff, then compare runs locally or over SSH. The interface is Chinese-first with English navigation and core controls. Some guidance and messages remain in Chinese.
 
-Start with an empty library. Choose **Import** to add your PDFs or **Discover** to search by DOI, title or author. The application keeps your library in a separate local data folder.
+Start with an empty library. Choose **Import** to add your PDFs or **Discover** to search by DOI, title or author. Choose **Import references** for BibTeX, BibLaTeX, RIS or CSL JSON from Zotero. Preview duplicates before importing. The application keeps your library in a separate local data folder.
 
 **Try the interactive demo** from an empty library or from Preferences. The five fictional reading-lamp studies illustrate how a method evolves, how a dataset is reused and how a baseline differs from an extension. Edit a record, drag a node or draw a link. Changes stay in memory until you exit. The demo works without an AI account.
 
@@ -28,6 +28,14 @@ python -m server
 ```
 
 Open [127.0.0.1:8726](http://127.0.0.1:8726/). Press Ctrl+C in the terminal to stop the web service. Run the install and build steps again after updating the checkout. [requirements.lock](requirements.lock) records the Windows Python 3.13 environment.
+
+## Library
+
+Organize papers in nested collections, filter by multiple tags and save searches. Select several rows to file, tag or cite papers together. The right pane shows the current record and its notes. Highlights can become quotations with links back to the original PDF page.
+
+Use **Cite** for GB/T 7714—2015, IEEE or APA 7 in plain text. Exchange records as BibTeX, RIS or CSL JSON. **Share** saves a local HTML reading list with references and source links. Include individual highlights and comments only if desired. There is no automatic upload, group sync or word processor integration. See the [library guide in Chinese](docs/library.md) and [citation software and style credits](public/csl/NOTICE.txt).
+
+![An example collection of five fictional reports with filters, a sortable table and details](docs/demo-library.jpg)
 
 ## Try it
 

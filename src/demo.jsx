@@ -1,7 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CalendarRange, GitFork, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarRange,
+  GitFork,
+  Search,
+  LibraryBig,
+} from "lucide-react";
 import { Desk, Button, AskConfirm } from "./base";
-import { EditPaper } from "./library";
+import Library, { EditPaper } from "./library";
+import Citations from "./citations";
 import Timeline from "./timeline";
 import Graph from "./graph";
 import { sampleData } from "./sampleData";
@@ -15,6 +22,42 @@ export default function Demo({ close, t }) {
     [query, setQ] = useState(""),
     [modal, show] = useState(null),
     [confirm, setConfirm] = useState(null);
+  const [docs, store] = useState(() => ({
+    ["shelves_" + project.id]: [
+      {
+        id: "methods",
+        name: t("调光方法", "Dimming methods"),
+        parent: "",
+        ids: ["timer", "daylight", "smooth", "zones"],
+      },
+      {
+        id: "tests",
+        name: t("对照实验", "Comparisons"),
+        parent: "",
+        ids: ["timer", "window"],
+      },
+    ],
+    note_daylight: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: t(
+                "试着从时间线打开两条分支，对比它们各自改进了什么。",
+                "Compare the two branches in the timeline.",
+              ),
+            },
+          ],
+        },
+      ],
+    },
+  }));
+  const [message, notify] = useState("");
+  const librarySession = useRef({}),
+    documents = useRef(docs);
   const dialog = useRef(null),
     search = useRef(null);
   useEffect(() => {
@@ -22,14 +65,25 @@ export default function Demo({ close, t }) {
     el.showModal();
     return () => el.close();
   }, []);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => notify(""), 3000);
+    return () => clearTimeout(timer);
+  }, [message]);
   const go = (name, id = curr) => {
-    setView(name);
+    setView(name === "notebook" ? "library" : name);
     setQ("");
     setFocus(id);
   };
   const key = "graph_" + project.id;
   const context = {
     demo: true,
+    en: t(false, true),
+    librarySession,
+    notify,
+    all: papers,
+    loadDocument: async (key) => documents.current[key] ?? null,
+    open: (paper) => show({ paper }),
     project,
     pid: project.id,
     papers,
@@ -38,13 +92,18 @@ export default function Demo({ close, t }) {
     t,
     show,
     go,
-    ui: { topics: [project], [key]: graph, theme: "light" },
+    ui: { ...docs, topics: [project], [key]: graph, theme: "light" },
     selected: papers.find((p) => p.id === curr),
     setCurr,
     focusRecord: focus,
     setConfirm,
     save(name, value) {
       if (name === key) update((s) => ({ ...s, graph: value }));
+      else {
+        documents.current = { ...documents.current, [name]: value };
+        store(documents.current);
+      }
+      return Promise.resolve(true);
     },
     edit(id, fields) {
       update((s) => ({
@@ -54,7 +113,8 @@ export default function Demo({ close, t }) {
       return true;
     },
   };
-  const View = view === "timeline" ? Timeline : Graph;
+  const View =
+    view === "timeline" ? Timeline : view === "library" ? Library : Graph;
   return (
     <dialog
       ref={dialog}
@@ -86,6 +146,7 @@ export default function Demo({ close, t }) {
             </div>
             <div className="view-switch">
               {[
+                ["library", LibraryBig, t("文献库", "Library")],
                 ["timeline", CalendarRange, t("时间线", "Timeline")],
                 ["graph", GitFork, t("关系图谱", "Graph")],
               ].map(([name, Icon, label]) => (
@@ -117,6 +178,18 @@ export default function Demo({ close, t }) {
           <div className="stage">
             <View key={view + focus} />
           </div>
+          {message && (
+            <div role="status" className="toast">
+              {message}
+            </div>
+          )}
+          {modal?.cite && (
+            <Citations
+              papers={modal.cite}
+              initial={modal.tab}
+              close={() => show(null)}
+            />
+          )}
           {modal?.paper && (
             <EditPaper paper={modal.paper} close={() => show(null)} />
           )}
